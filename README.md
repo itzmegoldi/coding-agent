@@ -1,8 +1,9 @@
-# Agentify
+# Coding-Agent
 
 AI-powered application discovery and development platform.
 
 ## Stack
+
 - Python 3.12
 - FastAPI
 - PostgreSQL 16
@@ -13,7 +14,7 @@ AI-powered application discovery and development platform.
 ## Quick start
 
 ```bash
-cd agentify
+cd coding-agent/backend
 cp .env.example .env
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -28,4 +29,5 @@ Open http://127.0.0.1:8000/docs and check http://127.0.0.1:8000/health.
 Run the server from the repository root so `.env` is loaded correctly.
 
 ## Safety
+
 The credentials in `.env.example` are local-development credentials only. Do not use them in production.
