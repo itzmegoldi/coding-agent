@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python Debugger: API",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd":"${workspaceFolder}/backend",
+      "module": "src.api.main",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "env": {
+        "APP_ENV": "local"
+      }
+    }
+  ]
+}

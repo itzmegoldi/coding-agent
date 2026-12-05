@@ -1,0 +1,12 @@
+.venv
+.env
+.dockerignore
+__pycache__
+dist
+
+htmlcov
+.pytest_cache
+.coverage
+.coverage.yml
+.coverage.xml
+.coverage
