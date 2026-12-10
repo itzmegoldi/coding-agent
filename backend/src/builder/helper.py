@@ -25,13 +25,22 @@ def fetch_pydantic_config() -> Config:
         "server": settings.get_server_config(),
         "database": settings.get_db_config(),
         "aws": settings.get_aws_config(),
+        "redis": settings.get_redis_config(),
+        "celery": {},
+        "llm": settings.get_llm_config(),
     }
     return Config.from_pydantic_settings(config)
 
 
 def build_all_clients(config: Config) -> Clients:
     # TODO: add clients here //NOSONAR
-    return Clients().with_pg_db_handler(config=config).with_s3_client(config=config)
+    return (
+        Clients()
+        .with_pg_db_handler(config=config)
+        .with_s3_client(config=config)
+        .with_redis_client(config=config)
+        .with_llm_provider(config=config)
+    )
 
 
 def build_all_repositories(clients: Clients) -> Repositories:
@@ -41,6 +50,7 @@ def build_all_repositories(clients: Clients) -> Repositories:
             db_handler=clients.db_handler,
         )
         .with_process_input_repository(clients.db_handler)
+        .with_requirement_repository(clients.db_handler)
     )
 
 
@@ -48,7 +58,7 @@ def build_all_services(
     clients: Clients,
     repositories: Repositories,
 ) -> Services:
-    return (
+    services = (
         Services()
         .with_process_service(
             process_repository=repositories.process_repository,
@@ -58,7 +68,19 @@ def build_all_services(
             process_input_repository=repositories.process_input_repository,
             s3_client=clients.s3_client,
         )
+        .with_requirement_service(
+            repositories.process_repository,
+            repositories.requirement_repository,
+        )
     )
+
+    services = services.with_workflow_service(
+        db_handler=clients.db_handler,
+        llm=clients.llm,
+        requirement_service=services.requirement_service,
+    )
+
+    return services
 
 
 def fetch_config_and_build_services():

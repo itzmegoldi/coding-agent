@@ -1,14 +1,29 @@
 # db package overriding sql alchemy BaseModel
+import asyncio
 import os
 import ssl
 from abc import ABCMeta, abstractmethod
 from enum import Enum
 from typing import Optional
 
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel as PydBaseModel
-from sqlalchemy import BigInteger, Column, String, create_engine
-from sqlalchemy import MetaData, Table
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    MetaData,
+    String,
+    Table,
+    create_engine,
+)
+from sqlalchemy.engine import URL
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 
@@ -47,6 +62,7 @@ class BaseModel(Base):
 
 
 class IHandler(metaclass=ABCMeta):  # pragma: no cover
+
     @abstractmethod
     def get_session(self) -> Session:
         pass
@@ -55,19 +71,35 @@ class IHandler(metaclass=ABCMeta):  # pragma: no cover
     async def get_async_session(self) -> AsyncSession:
         pass
 
+    @abstractmethod
+    async def get_checkpointer(self) -> AsyncPostgresSaver:
+        pass
+
+    @abstractmethod
+    async def close_checkpointer(self) -> None:
+        pass
+
+    @abstractmethod
+    async def close(self) -> None:
+        pass
+
 
 class PostgresDbHandler(IHandler):
     config: DatabaseConfig
 
     def __init__(self, config: DatabaseConfig) -> None:
         self.config = config
-        self.__db_url: str = (
-            f"postgresql://{config.username}:{config.password}"
-            f"@{config.url}:{config.port}/{config.database}"
+        self.__db_url = URL.create(
+            drivername="postgresql",
+            username=config.username,
+            password=config.password,
+            host=config.url,
+            port=int(config.port),
+            database=config.database,
         )
-        self.__async_db_url: str = (
-            f"postgresql+asyncpg://{config.username}:{config.password}"
-            f"@{config.url}:{config.port}/{config.database}"
+
+        self.__async_db_url = self.__db_url.set(
+            drivername="postgresql+asyncpg",
         )
         connect_args: dict[str, str] = {
             "sslmode": "disable",
@@ -96,6 +128,10 @@ class PostgresDbHandler(IHandler):
             autocommit=False, autoflush=False, bind=self.engine
         )
 
+        self.__checkpointer_pool: AsyncConnectionPool | None = None
+        self.__checkpointer: AsyncPostgresSaver | None = None
+        self.__checkpointer_lock = asyncio.Lock()
+
     def get_session(self) -> Session:
         return self.__session_local()
 
@@ -111,3 +147,76 @@ class PostgresDbHandler(IHandler):
             MetaData(),
             autoload_with=self.engine,
         )
+
+    async def get_checkpointer(self) -> AsyncPostgresSaver:
+        """Returns the initialized LangGraph PostgreSQL checkpointer."""
+
+        async with self.__checkpointer_lock:
+            if self.__checkpointer is not None:
+                return self.__checkpointer
+
+            ssl_args = {}
+
+            if self.config.ssl is not None:
+                ssl_args = {
+                    "sslmode": self.config.ssl.sslmode,
+                    "sslrootcert": os.path.abspath(self.config.ssl.cert_path),
+                }
+
+            conninfo = make_conninfo(
+                host=self.config.url,
+                port=int(self.config.port),
+                user=self.config.username,
+                password=self.config.password,
+                dbname=self.config.database,
+                **ssl_args,
+            )
+
+            pool = AsyncConnectionPool(
+                conninfo=conninfo,
+                min_size=1,
+                max_size=10,
+                open=False,
+                kwargs={
+                    "autocommit": True,
+                    "prepare_threshold": 0,
+                },
+            )
+
+            try:
+                await pool.open()
+
+                checkpointer = AsyncPostgresSaver(pool)
+                await checkpointer.setup()
+
+                self.__checkpointer_pool = pool
+                self.__checkpointer = checkpointer
+
+                return checkpointer
+
+            except Exception:
+                await pool.close()
+                raise
+
+    async def close(self) -> None:
+        """Close all database resources owned by this handler."""
+        try:
+            await self.close_checkpointer()
+        finally:
+            try:
+                await self.async_engine.dispose()
+            finally:
+                self.engine.dispose()
+
+    async def close_checkpointer(self) -> None:
+        """Closes the LangGraph checkpointer connection pool."""
+
+        async with self.__checkpointer_lock:
+            pool = self.__checkpointer_pool
+
+            try:
+                if pool is not None:
+                    await pool.close()
+            finally:
+                self.__checkpointer_pool = None
+                self.__checkpointer = None

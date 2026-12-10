@@ -8,7 +8,14 @@ from sqlalchemy import engine_from_config, pool
 
 from src.pkg.db import BaseModel
 
-from src.models import ProcessModel, ProcessInputModel
+from src.models import (
+    ProcessModel,
+    ProcessInputModel,
+    RequirementModel,
+    RequirementVersionModel,
+    RequirementGapModel,
+    RequirementAnalysisRunModel,
+)
 
 if os.environ.get("APP_ENV", "local") == "local":
     load_dotenv()
@@ -41,6 +48,10 @@ target_metadata = BaseModel.metadata
 MODELS = dict(
     process=ProcessModel,
     process_input=ProcessInputModel,
+    requirement=RequirementModel,
+    requirement_version=RequirementVersionModel,
+    requirement_gap=RequirementGapModel,
+    requirement_analysis_run=RequirementAnalysisRunModel,
 )
 
 # other values from the config, defined by the needs of env.py,
