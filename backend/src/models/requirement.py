@@ -66,4 +66,3 @@ class RequirementModel(BaseModel):
         nullable=False,
         default=1,
     )
-    title = None

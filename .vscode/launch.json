@@ -5,12 +5,33 @@
       "name": "Python Debugger: API",
       "type": "debugpy",
       "request": "launch",
-      "cwd":"${workspaceFolder}/backend",
+      "cwd": "${workspaceFolder}/backend",
       "module": "src.api.main",
       "envFile": "${workspaceFolder}/backend/.env",
       "env": {
         "APP_ENV": "local"
       }
+    },
+    {
+      "name": "Python Debugger: Celery Worker",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "module": "celery",
+      "args": [
+        "--app=src.worker.celery_app:celery_app",
+        "worker",
+        "--loglevel=${CELERY_LOG_LEVEL:-INFO}",
+        "--pool=${CELERY_POOL:-prefork}",
+        "--concurrency=${CELERY_CONCURRENCY:-1}",
+        "--queues=${CELERY_QUEUES:-default,requirement,planning,build}"
+      ],
+      "envFile": "${workspaceFolder}/backend/.env",
+      "env": {
+        "APP_ENV": "local"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false
     }
   ]
 }

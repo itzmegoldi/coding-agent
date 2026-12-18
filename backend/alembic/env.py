@@ -15,6 +15,8 @@ from src.models import (
     RequirementVersionModel,
     RequirementGapModel,
     RequirementAnalysisRunModel,
+    WorkflowRunModel,
+    WorkflowStageExecutionModel,
 )
 
 if os.environ.get("APP_ENV", "local") == "local":
@@ -52,6 +54,8 @@ MODELS = dict(
     requirement_version=RequirementVersionModel,
     requirement_gap=RequirementGapModel,
     requirement_analysis_run=RequirementAnalysisRunModel,
+    workflow_run=WorkflowRunModel,
+    workflow_stage_execution=WorkflowStageExecutionModel,
 )
 
 # other values from the config, defined by the needs of env.py,

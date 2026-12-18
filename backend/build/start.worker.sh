@@ -7,5 +7,5 @@ exec celery \
     worker \
     --loglevel="${CELERY_LOG_LEVEL:-INFO}" \
     --pool="${CELERY_POOL:-prefork}" \
-    --concurrency="${CELERY_CONCURRENCY:-2}" \
+    --concurrency="${CELERY_CONCURRENCY:-1}" \
     --queues="${CELERY_QUEUES:-default,requirement,planning,build}"

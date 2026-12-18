@@ -10,6 +10,12 @@ from src.repositories.requirement import RequirementRepository
 from src.services.requirement import RequirementService
 from src.services.workflow import WorkflowService
 from src.pkg.db import IHandler
+from src.services.document import DocumentService
+from src.clients.document_extractor import DocumentExtractor
+from src.repositories.workflow_stage_execution import (
+    WorkflowStageExecutionRepository,
+)
+from src.services.workflow_execution import WorkflowExecutionService
 
 
 class Services:
@@ -54,10 +60,34 @@ class Services:
         db_handler: IHandler,
         llm: BaseChatModel,
         requirement_service: RequirementService,
+        workflow_stage_execution_repository: WorkflowStageExecutionRepository,
     ) -> Self:
         self.workflow_service = WorkflowService(
             db_handler=db_handler,
             llm=llm,
             requirement_service=requirement_service,
+            workflow_stage_execution_repository=workflow_stage_execution_repository,
+        )
+        return self
+
+    def with_workflow_execution_service(
+        self,
+        workflow_service: WorkflowService,
+        workflow_stage_execution_repository: WorkflowStageExecutionRepository,
+    ) -> Self:
+        self.workflow_execution_service = WorkflowExecutionService(
+            workflow_service=workflow_service,
+            workflow_stage_execution_repository=workflow_stage_execution_repository,
+        )
+        return self
+
+    def with_document_service(
+        self,
+        s3_client: S3Client,
+        document_extractor: DocumentExtractor,
+    ) -> Self:
+        self.document_service = DocumentService(
+            s3_client=s3_client,
+            document_extractor=document_extractor,
         )
         return self

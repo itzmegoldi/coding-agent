@@ -5,6 +5,7 @@ from src.builder.services import Services
 from src.builder.repositories import Repositories
 from src.config.config import Config, get_settings
 from src.pkg import logging
+from src.clients.document_extractor import DocumentExtractor
 
 logger = logging.get_logger()
 
@@ -51,6 +52,9 @@ def build_all_repositories(clients: Clients) -> Repositories:
         )
         .with_process_input_repository(clients.db_handler)
         .with_requirement_repository(clients.db_handler)
+        .with_workflow_run_repository(clients.db_handler)
+        .with_workflow_stage_execution_repository(clients.db_handler)
+        .with_outbox_event_repository(db_handler=clients.db_handler)
     )
 
 
@@ -72,12 +76,25 @@ def build_all_services(
             repositories.process_repository,
             repositories.requirement_repository,
         )
+        .with_document_service(
+            s3_client=clients.s3_client,
+            document_extractor=DocumentExtractor(),
+        )
     )
 
     services = services.with_workflow_service(
         db_handler=clients.db_handler,
         llm=clients.llm,
         requirement_service=services.requirement_service,
+        workflow_stage_execution_repository=(
+            repositories.workflow_stage_execution_repository
+        ),
+    )
+    services = services.with_workflow_execution_service(
+        workflow_service=services.workflow_service,
+        workflow_stage_execution_repository=(
+            repositories.workflow_stage_execution_repository
+        ),
     )
 
     return services

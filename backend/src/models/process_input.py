@@ -50,4 +50,3 @@ class ProcessInputModel(BaseModel):
     checksum = Column(String(64), nullable=True)
 
     status = Column(String(50), nullable=False, default="pending")
-    deleted_at = None

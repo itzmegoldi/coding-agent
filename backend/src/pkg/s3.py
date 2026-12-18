@@ -155,3 +155,18 @@ class S3Client:
             Bucket=bucket,
             Key=key,
         )
+
+    def download_file(self, bucket: str, key: str) -> bytes:
+        response = self.client.get_object(
+            Bucket=bucket,
+            Key=key,
+        )
+
+        body = response.get("Body")
+        if body is None:
+            raise ValueError(f"Unable to retrieve S3 object: {key}")
+
+        try:
+            return body.read()
+        finally:
+            body.close()
